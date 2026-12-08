@@ -14,6 +14,10 @@
   var preparing = null;
   var showing = false;
   var attPromise = null;
+  /* When an interstitial last actually played (0 = none this launch).
+     lastShownAt above starts at launch time for the frequency rule, so it
+     cannot answer "did an ad just play?"; js/review.js asks this instead. */
+  var lastAdAt = 0;
 
   function getPlatform() { return client.state().platform; }
   function isNative() { return getPlatform() === 'ios' || getPlatform() === 'android'; }
@@ -60,6 +64,7 @@
       var result = await client.showInterstitial();
       if (!result.shown) { warn(result.reason); track('ad_skipped', { reason: String(result.reason || 'unknown') }); return false; }
       lastShownAt = Date.now();
+      lastAdAt = lastShownAt;
       levelsSinceLast = 0;
       track('ad_shown', { format: 'interstitial', platform: getPlatform() });
       return true;
@@ -107,6 +112,7 @@
     adsPersonalisedGranted: adsPersonalisedGranted,
     noteLevelComplete: noteLevelComplete,
     maybeShowInterstitial: maybeShowInterstitial,
+    lastAdAt: function () { return lastAdAt; },
     warm: warm,
     consentState: client.state,
   };

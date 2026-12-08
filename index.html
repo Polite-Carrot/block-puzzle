@@ -310,6 +310,10 @@
           <span>Privacy &amp; Data</span>
           <button id="settings-privacy" class="btn" type="button">Open&hellip;</button>
         </div>
+        <div class="settings-row">
+          <span id="settings-feedback-label">Send feedback</span>
+          <button id="settings-feedback" class="btn" type="button">Write&hellip;</button>
+        </div>
         <div id="settings-remove-ads-row" class="settings-row settings-row--stack" hidden>
           <div>
             <b>Remove ads</b>
@@ -345,6 +349,47 @@
       <div class="modal__actions">
         <button id="reminder-offer-yes" class="btn btn--primary" type="button">Remind me</button>
         <button id="reminder-offer-no" class="btn btn--quiet" type="button">Not now</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─────────────── iOS review question and Settings/negative feedback form; js/review-config.js fills the wording ─────────────── -->
+  <div id="review-ask" class="overlay" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="review-ask-title">
+      <h2 id="review-ask-title"></h2>
+      <p class="modal__line" id="review-ask-line"></p>
+      <div class="modal__actions">
+        <button id="review-yes" class="btn btn--primary" type="button"></button>
+        <button id="review-no" class="btn" type="button"></button>
+      </div>
+    </div>
+  </div>
+
+  <div id="feedback-modal" class="overlay review" hidden>
+    <div class="modal modal--wide" role="dialog" aria-modal="true" aria-labelledby="feedback-title">
+      <form id="feedback-form" novalidate>
+        <div id="feedback-form-body">
+          <h2 id="feedback-title"></h2>
+          <p class="modal__line" id="feedback-line"></p>
+          <label class="field" for="feedback-message">
+            <span class="field__label" id="feedback-message-label"></span>
+            <textarea id="feedback-message" class="field__input" rows="5" required></textarea>
+          </label>
+          <div class="field__count" id="feedback-count" aria-live="polite"></div>
+          <p class="field__error" id="feedback-error" role="alert" hidden></p>
+          <div class="modal__actions review__actions">
+            <button id="feedback-submit" class="btn btn--primary" type="submit"></button>
+            <button id="feedback-cancel" class="btn" type="button"></button>
+          </div>
+        </div>
+      </form>
+      <div id="feedback-thanks" class="review__thanks" hidden>
+        <div class="modal__swatch review__tick" aria-hidden="true">&#10003;</div>
+        <h2 id="feedback-thanks-title"></h2>
+        <p class="modal__line" id="feedback-thanks-line"></p>
+        <div class="modal__actions">
+          <button id="feedback-thanks-close" class="btn btn--primary" type="button"></button>
+        </div>
       </div>
     </div>
   </div>
@@ -416,6 +461,8 @@
 <script src="js/reminders.js"></script>
 <script src="js/ads.js"></script>
 <script src="js/track.js"></script>
+<script src="js/review-config.js"></script>
+<script src="js/review.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

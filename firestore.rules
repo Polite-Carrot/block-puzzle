@@ -1,0 +1,49 @@
+rules_version = '2';
+
+// Firestore security rules for Color Block Fall (project color-block-fall-1c5e2).
+//
+// The only thing the game ever writes is a feedback message (js/review.js):
+// anyone may CREATE one well-formed document in /feedback, and nobody can read,
+// change or delete anything through the client API. Read feedback in the
+// Firebase console, which is not subject to these rules.
+//
+// Deploy with:  firebase deploy --only firestore:rules
+//
+// NOTE: deploying replaces every rule in this database. If the project ever
+// stores anything else in Firestore, add its rules to this file first.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /feedback/{feedbackId} {
+      allow create: if isValidFeedback(request.resource.data);
+      allow read, update, delete: if false;
+    }
+
+    function isShortString(value, max) {
+      return value is string && value.size() <= max;
+    }
+
+    function isValidFeedback(d) {
+      let fields = ['message', 'gameId', 'appVersion', 'platform',
+                    'osVersion', 'deviceModel', 'locale', 'levelReached', 'createdAt'];
+      return d.keys().hasOnly(fields)
+        && d.keys().hasAll(fields)
+        // The message: required, 1 to 1000 characters (the form trims spaces).
+        && d.message is string
+        && d.message.size() > 0
+        && d.message.size() <= 1000
+        && isShortString(d.gameId, 64) && d.gameId.size() > 0
+        && isShortString(d.appVersion, 32)
+        && d.platform in ['ios', 'android', 'web']
+        && isShortString(d.osVersion, 64)
+        && isShortString(d.deviceModel, 128)
+        && isShortString(d.locale, 35)
+        && d.levelReached is int
+        && d.levelReached >= 0
+        && d.levelReached <= 100000
+        // Stamped by Firestore's own clock, never the phone's.
+        && d.createdAt == request.time;
+    }
+  }
+}

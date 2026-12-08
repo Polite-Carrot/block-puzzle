@@ -9,7 +9,10 @@ android {
 
 apply from: "../capacitor-cordova-android-plugins/cordova.variables.gradle"
 dependencies {
+    implementation project(':capacitor-community-in-app-review')
     implementation project(':capacitor-firebase-analytics')
+    implementation project(':capacitor-app')
+    implementation project(':capacitor-device')
     implementation project(':capacitor-local-notifications')
     implementation project(':capgo-native-purchases')
     implementation project(':politecarrot-capacitor-unity-ads')

@@ -103,6 +103,7 @@
     for (var i = 0; i < screens.length; i++) screens[i].classList.remove('is-active');
     $(id).classList.add('is-active');
     document.body.classList.toggle('playing', id === 'screen-game');
+    if (id !== 'screen-game' && window.Review) window.Review.atCalm();
   }
 
   function renderHome() {
@@ -284,6 +285,7 @@
     $('overlay').hidden = true;
     $('fail-overlay').hidden = true;
     state.game = new Engine.Game(level);
+    if (window.Review) window.Review.noteLevelStart();
     state.levelStartedAt = Date.now();
     state.levelRestarts = 0;
     state.adNoted = false;
@@ -493,6 +495,8 @@
     if (!game || !game.canUndo()) return;
     if (game.won && game.stars() === 3) return;
     var from = game.lost ? 'fail' : game.won ? 'win' : 'play';
+    /* Back into play after a win: for the review pop-up, as good as starting a level. */
+    if (from === 'win' && window.Review) window.Review.noteLevelStart();
     game.undo();
     track('undo', levelParams({ pieces_placed: game.currentIdx, from: from }));
     Sound.undo();
@@ -519,6 +523,14 @@
   }
 
   function onKey(ev) {
+    if (window.Review && window.Review.isAskOpen && window.Review.isAskOpen()) {
+      if (ev.key === 'Escape') window.Review.dismissAsk();
+      return;
+    }
+    if (window.Feedback && window.Feedback.isOpen()) {
+      if (ev.key === 'Escape') window.Feedback.dismiss();
+      return;
+    }
     if (!$('reminder-offer').hidden) {
       if (ev.key === 'Escape') closeReminderOffer();
       return;
@@ -711,6 +723,7 @@
       saveJSON(RANDOM_KEY, state.randomState);
     }
     if (window.Ads && !state.adNoted) { window.Ads.noteLevelComplete(); state.adNoted = true; }
+    if (window.Review) window.Review.noteGameFinished(levelsCompleted());
     var used = state.game.level.pieces
       .map(function (p) { return p.colour; })
       .filter(function (v, i, a) { return a.indexOf(v) === i; });
@@ -794,23 +807,68 @@
   }
 
   function goNext() {
-    $('overlay').hidden = true;
-    /* Interstitial cadence is gated inside Ads — this call is safe to fire
-       from every screen transition after a win; it no-ops until both two
-       minutes and three levels have passed since the last one. */
-    var afterAd = window.Ads ? window.Ads.maybeShowInterstitial() : Promise.resolve();
-    afterAd.then(function () {
+    leaveWin(function () {
       if (state.mode === 'campaign') {
         var next = state.levelIndex + 1;
-        if (next > LEVELS.length) { backToMenu(); return; }
-        startCampaignLevel(next);
+        if (next > LEVELS.length) backToMenu();
+        else startCampaignLevel(next);
       } else if (state.mode === 'random') {
         startRandomLevel(Math.floor(Math.random() * 2147483647));
       } else {
         backToMenu();
       }
-      maybeOfferReminder();
     });
+  }
+
+  function closeOverlay() { $('overlay').hidden = true; }
+
+  /* Every way forward from the win card ("Next", "Deal another", "Menu")
+     comes through here: the interstitial if one is due, then where the
+     button goes, then the reminder offer. The store's review pop-up
+     (js/review.js) is held until all of that is settled, and is dropped for
+     this game if the ad or the reminder offer came up: never straight after
+     another card. Only then, if the button led to a calm screen, may it ask. */
+  var leaving = false;
+  async function leaveWin(go) {
+    if (leaving) return;
+    leaving = true;
+    var R = window.Review;
+    if (R) R.hold(true);
+    try {
+      closeOverlay();
+      var adShown = false;
+      try { adShown = await window.Ads.maybeShowInterstitial(); } catch (e) {}
+      if (adShown && R) R.noteOtherCard();
+      go();
+      try { await maybeOfferReminder(); } catch (e) {}
+    } finally {
+      leaving = false;
+      if (R) { R.hold(false); R.atCalm(); }
+    }
+  }
+
+  /* Where the store's review pop-up may appear: the menu and the lists,
+     with nothing open over them. Not the board, not the result screen, not
+     under any dialog, not while the splash is up or the app is hidden. */
+  var CALM_SCREENS = ['home', 'levels', 'daily', 'random'];
+  function isCalm() {
+    if (document.getElementById('boot')) return false;
+    if (document.visibilityState === 'hidden') return false;
+    if (document.querySelector('.overlay:not([hidden])')) return false;
+    for (var i = 0; i < CALM_SCREENS.length; i++) {
+      if ($('screen-' + CALM_SCREENS[i]).classList.contains('is-active')) return true;
+    }
+    return false;
+  }
+
+  /* The furthest campaign level finished. Sent with feedback so a message
+     can be read against how far in its writer was. */
+  function levelReached() {
+    var top = 0;
+    for (var k in state.progress.completed) {
+      if (state.progress.completed[k] && +k > top) top = +k;
+    }
+    return top;
   }
 
   /* ── boot ───────────────────────────────────────────────────────────── */
@@ -874,10 +932,7 @@
         else startRandomLevel(state.seed);
       });
     });
-    $('win-menu').addEventListener('click', function () {
-      var afterAd = window.Ads ? window.Ads.maybeShowInterstitial() : Promise.resolve();
-      afterAd.then(function () { goCampaign(); maybeOfferReminder(); });
-    });
+    $('win-menu').addEventListener('click', function () { leaveWin(goCampaign); });
     $('fail-retry').addEventListener('click', function () {
       $('fail-overlay').hidden = true;
       track('level_retry', levelParams({ after: 'fail' }));
@@ -1066,7 +1121,10 @@
       document.body.classList.add('is-native');
       ['selectstart', 'contextmenu', 'dragstart', 'copy', 'cut'].forEach(function (evt) {
         document.addEventListener(evt, function (ev) {
-          if (ev.target && ev.target.id === 'seed-input') return;
+          /* Real text somebody is meant to edit: the seed box and the
+             feedback form. Selecting, copying and pasting must work there. */
+          var t = ev.target && ev.target.nodeType === 3 ? ev.target.parentNode : ev.target;
+          if (t && (t.id === 'seed-input' || (t.closest && t.closest('.field')))) return;
           ev.preventDefault();
         }, true);
       });
@@ -1309,6 +1367,8 @@
     lead.hidden = daily;
     lead.textContent = daily ? '' : levelsCompleted() + ' puzzles solved, nice work! There is also a new Daily Puzzle every day.';
     $('reminder-offer-time').textContent = hourLabel(R.state().hour);
+    /* Another card after this game: the review pop-up waits for the next. */
+    if (window.Review) window.Review.noteOtherCard();
     $('reminder-offer').hidden = false;
     $('reminder-offer-yes').focus();
     track('reminder_offer', { from: daily ? 'daily' : 'levels' });
@@ -1517,6 +1577,18 @@
     applyConsent();
     wire();
     bindStoreAndReminders();
+    if (window.Review) window.Review.init({ isCalm: isCalm, track: track });
+    if (window.Feedback) {
+      window.Feedback.init({
+        context: function () { return { solved: levelsCompleted(), levelReached: levelReached() }; },
+        track: track
+      });
+      /* Settings closes while the form is up, and comes back after it. */
+      $('settings-feedback').addEventListener('click', function () {
+        $('settings-modal').hidden = true;
+        window.Feedback.open(openSettings);
+      });
+    }
     renderHome();
     showScreen('screen-home');
     /* Every ad gate now hangs off this: the player answers our dialog first,

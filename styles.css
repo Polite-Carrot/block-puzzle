@@ -75,7 +75,8 @@ body.is-native .block {
   -webkit-tap-highlight-color: transparent !important;
   -webkit-user-drag: none;
 }
-body.is-native #seed-input {
+body.is-native #seed-input,
+body.is-native .field__input {
   -webkit-user-select: text !important;
   user-select: text !important;
   -webkit-touch-callout: default !important;
@@ -1120,10 +1121,11 @@ body.cb-assist .block__mark { display: block; opacity: .9; }
 @keyframes overlayIn { from { opacity: 0; } to { opacity: 1; } }
 
 .modal {
+  --modal-pad: 22px;
   background: var(--paper);
   border: var(--stroke) solid var(--ink);
   border-radius: var(--radius);
-  padding: 22px;
+  padding: var(--modal-pad);
   max-width: 400px;
   width: 100%;
   box-shadow: 0 8px 0 var(--ink);
@@ -1317,6 +1319,80 @@ body.cb-assist .block__mark { display: block; opacity: .9; }
   flex-wrap: wrap;
   margin-top: 16px;
 }
+.modal__swatch {
+  width: 74px; height: 74px;
+  margin: 0 auto 16px;
+  border-radius: 20px;
+  border: var(--stroke) solid var(--ink);
+  box-shadow: 0 5px 0 var(--ink);
+}
+
+/* Feedback form (js/review.js). */
+.review .modal--wide { text-align: left; }
+.review__thanks { text-align: center; }
+.review__tick {
+  display: grid;
+  place-items: center;
+  background: var(--grass);
+  color: #fff;
+  font-size: 40px;
+  font-weight: 800;
+}
+/* Keeps Send visible when the keyboard or a small phone makes the form scroll. */
+.review__actions {
+  position: sticky;
+  bottom: calc(-1 * var(--modal-pad, 28px));
+  margin-left: calc(-1 * var(--modal-pad, 28px));
+  margin-right: calc(-1 * var(--modal-pad, 28px));
+  margin-bottom: calc(-1 * var(--modal-pad, 28px));
+  padding: 12px var(--modal-pad, 28px) var(--modal-pad, 28px);
+  background: var(--paper);
+}
+.field { display: block; margin-top: 16px; }
+.field__label {
+  display: block;
+  margin-bottom: 6px;
+  font-family: "Baloo 2", sans-serif;
+  font-weight: 800;
+  font-size: 16px;
+  color: var(--ink);
+}
+.field__input {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  background: #fff;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  color: var(--ink);
+  /* Under 16px, iOS zooms the page when the field is tapped. */
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.4;
+  padding: 10px 12px;
+}
+textarea.field__input { resize: vertical; min-height: 116px; max-height: 40vh; }
+.field__input::placeholder { color: var(--ink-soft); opacity: .7; }
+.field__input:focus { outline: 3px solid var(--accent); outline-offset: 1px; }
+.field__count {
+  margin-top: 4px;
+  text-align: right;
+  font-size: 12px;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+.field__count.is-near { color: var(--danger); font-weight: 800; }
+.field__error {
+  margin: 14px 0 0;
+  padding: 9px 12px;
+  border: 2px solid var(--danger);
+  border-radius: 12px;
+  background: #fff0f3;
+  color: var(--danger);
+  font-size: 14px;
+  font-weight: 700;
+}
+.field__error[hidden] { display: none; }
 .stars {
   text-align: center;
   font-size: 30px;
